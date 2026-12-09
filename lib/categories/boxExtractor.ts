@@ -383,8 +383,8 @@ export const ACCENT_MAP: Record<string, { header: string; dot: string; star: str
 
 export const ACCENT_CYCLE = ["sky", "violet", "emerald", "amber", "rose", "indigo", "cyan", "fuchsia"];
 
-export const GITHUB_BOX_ID = "github-pages";
-export const GITHUB_BOX_SLUG = "github-pages";
+export const GITHUB_BOX_ID = "git";
+export const GITHUB_BOX_SLUG = "git";
 
 const GIT_HOST_PATTERNS = [
   /(?:^|\.)github\.com$/i,
@@ -453,7 +453,12 @@ export function separateGitHubBoxes(boxes: TypedBox[]): TypedBox[] {
 
   for (const box of boxes) {
     if (!box) continue;
-    if (box.slug === GITHUB_BOX_SLUG || box.id === GITHUB_BOX_ID) {
+    if (
+      box.slug === GITHUB_BOX_SLUG ||
+      box.id === GITHUB_BOX_ID ||
+      box.slug === "github-pages" ||
+      box.id === "github-pages"
+    ) {
       for (const site of box.websites || []) {
         addGitSite(site);
       }
@@ -481,7 +486,7 @@ export function separateGitHubBoxes(boxes: TypedBox[]): TypedBox[] {
     nonGitBoxes.push({
       id: GITHUB_BOX_ID,
       slug: GITHUB_BOX_SLUG,
-      title: "GitHub & Git",
+      title: "Git",
       emoji: "🐙",
       tagline: "GitHub repositories, GitHub Pages & Git-hosted projects",
       accent: "indigo",

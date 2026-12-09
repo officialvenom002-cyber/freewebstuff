@@ -57,6 +57,90 @@ const CATEGORY_MAP = [
 
 const ACCENT_CYCLE = ["sky", "violet", "emerald", "amber", "rose", "indigo", "cyan", "fuchsia"];
 
+const GIT_HOST_PATTERNS = [
+  /(?:^|\.)github\.com$/i,
+  /\.github\.io$/i,
+  /^raw\.githubusercontent\.com$/i,
+  /(?:^|\.)gitlab\.com$/i,
+  /^gitlab\.[a-z0-9.-]+$/i,
+  /\.gitlab\.io$/i,
+  /(?:^|\.)gitlab\.gnome\.org$/i,
+  /(?:^|\.)codeberg\.org$/i,
+  /\.codeberg\.page$/i,
+  /(?:^|\.)sr\.ht$/i,
+  /(?:^|\.)gitea\.com$/i,
+  /(?:^|\.)gitgud\.io$/i,
+  /(?:^|\.)gitee\.com$/i,
+  /(?:^|\.)gitflic\.ru$/i,
+  /(?:^|\.)forgejo\.org$/i,
+  /(?:^|\.)pagure\.io$/i,
+  /(?:^|\.)bitbucket\.org$/i,
+  /\.bitbucket\.io$/i,
+  /^git\.[a-z0-9.-]+$/i,
+];
+
+function isGitHubOrGitUrl(url) {
+  if (!url) return false;
+  try {
+    const hostname = new URL(String(url).trim()).hostname.toLowerCase();
+    return GIT_HOST_PATTERNS.some((pattern) => pattern.test(hostname));
+  } catch {
+    return /^https?:\/\/(?:www\.|gist\.)?github\.com\//i.test(String(url).trim());
+  }
+}
+
+function separateGitBoxes(boxes) {
+  const nonGitBoxes = [];
+  const gitWebsites = [];
+  const seenGitUrls = new Map();
+
+  const addGitSite = (site) => {
+    const cleanUrl = (site.url || "").trim().toLowerCase().replace(/\/+$/, "");
+    if (!cleanUrl) return;
+    const existingIdx = seenGitUrls.get(cleanUrl);
+    if (existingIdx !== undefined) {
+      if (site.isStarred && !gitWebsites[existingIdx].isStarred) {
+        gitWebsites[existingIdx] = { ...gitWebsites[existingIdx], isStarred: true };
+      }
+      return;
+    }
+    seenGitUrls.set(cleanUrl, gitWebsites.length);
+    gitWebsites.push({
+      ...site,
+      id: `git-${gitWebsites.length}-${site.id || "site"}`,
+    });
+  };
+
+  for (const box of boxes) {
+    if (!box) continue;
+    const remaining = [];
+    for (const site of box.websites || []) {
+      if (isGitHubOrGitUrl(site.url)) {
+        addGitSite(site);
+      } else {
+        remaining.push(site);
+      }
+    }
+    if (remaining.length > 0) {
+      nonGitBoxes.push({ ...box, websites: remaining });
+    }
+  }
+
+  if (gitWebsites.length > 0) {
+    nonGitBoxes.push({
+      id: "git",
+      slug: "git",
+      title: "Git",
+      emoji: "🐙",
+      tagline: "GitHub repositories, GitHub Pages & Git-hosted projects",
+      accent: "indigo",
+      websites: gitWebsites,
+    });
+  }
+
+  return nonGitBoxes;
+}
+
 const AUXILIARY_JUNK_NAMES = new Set([
   "discord", "github", "reddit", "twitter", "x", "telegram", "wiki", "guide", "docs",
   "documentation", "mirror", "mirrors", "backup", "apk", "ios", "android", "grading",
@@ -497,17 +581,19 @@ function rebuildPrecomputedBoxes(deadSet = new Set()) {
           websites,
         });
         accentIdx++;
-        totalLiveWebsites += websites.length;
       }
     }
+
+    const separatedBoxes = separateGitBoxes(boxes);
+    totalLiveWebsites += separatedBoxes.reduce((sum, b) => sum + b.websites.length, 0);
 
     outBoxes[slug] = {
       id: slug,
       slug,
       name: slug.toUpperCase().replace(/-/g, " "),
-      boxes,
+      boxes: separatedBoxes,
     };
-    totalBoxes += boxes.length;
+    totalBoxes += separatedBoxes.length;
   }
 
   fs.writeFileSync(ALL_BOXES_PATH, JSON.stringify(outBoxes), "utf8");
@@ -523,6 +609,7 @@ async function main() {
   const args = process.argv.slice(2);
   const doSync = args.includes("--sync") || args.includes("--all");
   const doPrune = args.includes("--prune") || args.includes("--all");
+  const doRebuild = args.includes("--rebuild");
   const limitArg = args.find((a) => a.startsWith("--limit="));
   const limit = limitArg ? parseInt(limitArg.split("=")[1], 10) : null;
 
@@ -536,13 +623,16 @@ async function main() {
 
   if (doPrune) {
     await runAutoPrune(limit);
+  } else if (doRebuild) {
+    rebuildPrecomputedBoxes();
   }
 
-  if (!doSync && !doPrune) {
+  if (!doSync && !doPrune && !doRebuild) {
     console.log("Please specify an action:");
     console.log("  node scripts/auto-sync-and-prune.mjs --sync    (Sync new upstream tools)");
     console.log("  node scripts/auto-sync-and-prune.mjs --prune   (Check health & prune dead sites)");
     console.log("  node scripts/auto-sync-and-prune.mjs --all     (Full sync + health pipeline)");
+    console.log("  node scripts/auto-sync-and-prune.mjs --rebuild (Rebuild precomputed boxes JSON)");
   }
 
   console.log("\n🎯 All operations completed with Zero Vercel Serverless Load!");
