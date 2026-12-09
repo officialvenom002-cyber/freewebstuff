@@ -11,7 +11,9 @@ export async function GET() {
     const donations = all.filter((d) => d.status === 'approved' || d.status === 'verified');
     return NextResponse.json({ donations }, {
       headers: {
-        'Cache-Control': 'public, max-age=120, stale-while-revalidate=300',
+        'Cache-Control': 'public, max-age=120, s-maxage=300, stale-while-revalidate=600',
+        'CDN-Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+        'Cloudflare-CDN-Cache-Control': 'public, s-maxage=600, stale-while-revalidate=3600',
       }
     });
   } catch (err) {

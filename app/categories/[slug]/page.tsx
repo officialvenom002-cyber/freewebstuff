@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { getCategoryBySlug, getAllCategories } from "@/lib/db/store";
 import { CATEGORY_KEYWORDS_MAP, generateCategorySchema } from "@/lib/seo/schema";
 import CategoryView from "@/components/categories/CategoryView";
-import { buildTypedBoxes, TypedBox, PrivacySection } from "@/lib/categories/boxExtractor";
+import { buildTypedBoxes, separateGitHubBoxes, TypedBox, PrivacySection } from "@/lib/categories/boxExtractor";
 import { getPrecomputedBoxesForCategory } from "@/lib/categories/serverBoxLoader";
 
 export const dynamic = "force-static";
@@ -105,6 +105,9 @@ export default function CategoryPage({ params }: CategoryPageProps) {
       initialBoxes = [];
     }
   }
+
+  // Separate GitHub / Git-hosted links into a dedicated subcategory box
+  initialBoxes = separateGitHubBoxes(initialBoxes);
 
   // Generate top-tier Google SERP Schemas (CollectionPage + BreadcrumbList + FAQPage)
   const structuredBoxes = initialBoxes.map((box) => ({

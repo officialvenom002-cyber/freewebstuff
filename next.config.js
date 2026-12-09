@@ -49,22 +49,34 @@ const nextConfig = {
 
   // ─── HTTP Headers ────────────────────────────────────────────────────────────
   async headers() {
+    if (process.env.NODE_ENV !== "production") {
+      return [
+        {
+          source: "/:path*",
+          has: [{ type: "header", key: "accept", value: ".*text/html.*" }],
+          headers: [
+            { key: "Cache-Control", value: "no-store, must-revalidate" },
+            { key: "Clear-Site-Data", value: "\"cache\"" },
+          ],
+        },
+      ];
+    }
     return [
-      // Root homepage: fresh delivery, Cloudflare revalidates every 60s
+      // Root homepage: cached heavily at Cloudflare (7d + 30d SWR) so Vercel origin is rarely hit
       {
         source: "/",
         headers: [
           {
             key: "Cache-Control",
-            value: "public, max-age=0, must-revalidate, s-maxage=60, stale-while-revalidate=86400",
+            value: "public, max-age=60, s-maxage=86400, stale-while-revalidate=604800",
           },
           {
             key: "CDN-Cache-Control",
-            value: "public, s-maxage=60, stale-while-revalidate=86400",
+            value: "public, s-maxage=86400, stale-while-revalidate=604800",
           },
           {
             key: "Cloudflare-CDN-Cache-Control",
-            value: "public, s-maxage=60, stale-while-revalidate=86400",
+            value: "public, s-maxage=604800, stale-while-revalidate=2592000",
           },
         ],
       },

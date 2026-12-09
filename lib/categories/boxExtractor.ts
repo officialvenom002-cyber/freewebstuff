@@ -383,6 +383,115 @@ export const ACCENT_MAP: Record<string, { header: string; dot: string; star: str
 
 export const ACCENT_CYCLE = ["sky", "violet", "emerald", "amber", "rose", "indigo", "cyan", "fuchsia"];
 
+export const GITHUB_BOX_ID = "github-pages";
+export const GITHUB_BOX_SLUG = "github-pages";
+
+const GIT_HOST_PATTERNS = [
+  /(?:^|\.)github\.com$/i,
+  /\.github\.io$/i,
+  /^raw\.githubusercontent\.com$/i,
+  /(?:^|\.)gitlab\.com$/i,
+  /^gitlab\.[a-z0-9.-]+$/i,
+  /\.gitlab\.io$/i,
+  /(?:^|\.)gitlab\.gnome\.org$/i,
+  /(?:^|\.)codeberg\.org$/i,
+  /\.codeberg\.page$/i,
+  /(?:^|\.)sr\.ht$/i,
+  /(?:^|\.)gitea\.com$/i,
+  /(?:^|\.)gitgud\.io$/i,
+  /(?:^|\.)gitee\.com$/i,
+  /(?:^|\.)gitflic\.ru$/i,
+  /(?:^|\.)forgejo\.org$/i,
+  /(?:^|\.)pagure\.io$/i,
+  /(?:^|\.)bitbucket\.org$/i,
+  /\.bitbucket\.io$/i,
+  /^git\.[a-z0-9.-]+$/i,
+];
+
+/**
+ * Returns true when a URL points to GitHub, GitHub Pages, GitLab, Codeberg,
+ * or another Git-hosted repository/page.
+ */
+export function isGitHubOrGitUrl(url: string): boolean {
+  if (!url) return false;
+  try {
+    const hostname = new URL(url.trim()).hostname.toLowerCase();
+    return GIT_HOST_PATTERNS.some((pattern) => pattern.test(hostname));
+  } catch {
+    return /^https?:\/\/(?:www\.|gist\.)?github\.com\//i.test(url.trim());
+  }
+}
+
+/**
+ * Extracts all GitHub / Git-hosted entries from regular category boxes into
+ * a dedicated subcategory box inside the category, removing empty boxes.
+ * Safe to call multiple times (idempotent).
+ */
+export function separateGitHubBoxes(boxes: TypedBox[]): TypedBox[] {
+  if (!Array.isArray(boxes) || boxes.length === 0) return [];
+
+  const nonGitBoxes: TypedBox[] = [];
+  const gitWebsites: WebsiteEntry[] = [];
+  const seenGitUrls = new Map<string, number>();
+
+  const addGitSite = (site: WebsiteEntry) => {
+    const cleanUrl = (site.url || "").trim().toLowerCase().replace(/\/+$/, "");
+    if (!cleanUrl) return;
+    const existingIdx = seenGitUrls.get(cleanUrl);
+    if (existingIdx !== undefined) {
+      if (site.isStarred && !gitWebsites[existingIdx].isStarred) {
+        gitWebsites[existingIdx] = { ...gitWebsites[existingIdx], isStarred: true };
+      }
+      return;
+    }
+    seenGitUrls.set(cleanUrl, gitWebsites.length);
+    gitWebsites.push({
+      ...site,
+      id: `${GITHUB_BOX_ID}-${gitWebsites.length}-${site.id || "site"}`,
+    });
+  };
+
+  for (const box of boxes) {
+    if (!box) continue;
+    if (box.slug === GITHUB_BOX_SLUG || box.id === GITHUB_BOX_ID) {
+      for (const site of box.websites || []) {
+        addGitSite(site);
+      }
+      continue;
+    }
+
+    const remaining: WebsiteEntry[] = [];
+    for (const site of box.websites || []) {
+      if (isGitHubOrGitUrl(site.url)) {
+        addGitSite(site);
+      } else {
+        remaining.push(site);
+      }
+    }
+
+    if (remaining.length > 0) {
+      nonGitBoxes.push({
+        ...box,
+        websites: remaining,
+      });
+    }
+  }
+
+  if (gitWebsites.length > 0) {
+    nonGitBoxes.push({
+      id: GITHUB_BOX_ID,
+      slug: GITHUB_BOX_SLUG,
+      title: "GitHub & Git",
+      emoji: "🐙",
+      tagline: "GitHub repositories, GitHub Pages & Git-hosted projects",
+      accent: "indigo",
+      websites: gitWebsites,
+    });
+  }
+
+  return nonGitBoxes;
+}
+
 /**
  * Builds clean, pre-processed TypedBox list.
  * Can be run on server during SSG/SSR or on client as fallback.
@@ -396,17 +505,19 @@ export function buildTypedBoxes(
   const del = deletedUrls || new Set<string>();
 
   if (isVideo) {
-    return VIDEO_SPECIALIZED_BOXES.map((box) => ({
-      ...box,
-      websites: box.websites
-        .filter((w) => !del.has(w.url) && !del.has(w.url.replace(/\/+$/, "")))
-        .map((w, idx) => ({
-          id: `${box.id}-${idx}`,
-          name: w.name,
-          url: w.url,
-          isStarred: !!w.isStarred,
-        })),
-    }));
+    return separateGitHubBoxes(
+      VIDEO_SPECIALIZED_BOXES.map((box) => ({
+        ...box,
+        websites: box.websites
+          .filter((w) => !del.has(w.url) && !del.has(w.url.replace(/\/+$/, "")))
+          .map((w, idx) => ({
+            id: `${box.id}-${idx}`,
+            name: w.name,
+            url: w.url,
+            isStarred: !!w.isStarred,
+          })),
+      }))
+    );
   }
 
   const boxes: TypedBox[] = [];
@@ -455,5 +566,5 @@ export function buildTypedBoxes(
     }
   });
 
-  return boxes;
+  return separateGitHubBoxes(boxes);
 }

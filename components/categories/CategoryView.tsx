@@ -57,7 +57,9 @@ import {
   TypedBox,
   ACCENT_MAP,
   ACCENT_CYCLE,
-  buildTypedBoxes
+  GITHUB_BOX_SLUG,
+  buildTypedBoxes,
+  separateGitHubBoxes
 } from "@/lib/categories/boxExtractor";
 
 interface CategoryViewProps {
@@ -239,15 +241,17 @@ export default function CategoryView({
 
   const typedBoxes: TypedBox[] = useMemo(() => {
     const sourceBoxes = activeBoxes.length > 0 ? activeBoxes : buildTypedBoxes(activeCategory.slug, initialSections, deletedSet);
-    if (deletedSet.size === 0) return sourceBoxes;
-    return sourceBoxes
-      .map((box) => ({
-        ...box,
-        websites: box.websites.filter(
-          (w) => !deletedSet.has(w.url) && !deletedSet.has(w.url.replace(/\/+$/, ""))
-        ),
-      }))
-      .filter((b) => b.websites.length > 0);
+    const cleaned = deletedSet.size === 0
+      ? sourceBoxes
+      : sourceBoxes
+          .map((box) => ({
+            ...box,
+            websites: box.websites.filter(
+              (w) => !deletedSet.has(w.url) && !deletedSet.has(w.url.replace(/\/+$/, ""))
+            ),
+          }))
+          .filter((b) => b.websites.length > 0);
+    return separateGitHubBoxes(cleaned);
   }, [activeBoxes, activeCategory.slug, initialSections, deletedSet]);
 
   useEffect(() => {
@@ -273,6 +277,13 @@ export default function CategoryView({
 
   // Clean typed boxes directly
   const cleanTypedBoxes = typedBoxes;
+
+  // Show the GitHub & Git pill right after "All" in the horizontal pill bar for quick access
+  const orderedPills = useMemo(() => {
+    const gitBox = cleanTypedBoxes.find((b) => b.slug === GITHUB_BOX_SLUG);
+    if (!gitBox) return cleanTypedBoxes;
+    return [gitBox, ...cleanTypedBoxes.filter((b) => b.slug !== GITHUB_BOX_SLUG)];
+  }, [cleanTypedBoxes]);
 
   const filteredBoxes = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
@@ -577,7 +588,7 @@ export default function CategoryView({
               >
                 All ({cleanTypedBoxes.length})
               </button>
-              {cleanTypedBoxes.map((box) => {
+              {orderedPills.map((box) => {
                 const ac = ACCENT_MAP[box.accent] || ACCENT_MAP.sky;
                 const isActive = selectedPill === box.slug;
                 return (

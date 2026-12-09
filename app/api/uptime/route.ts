@@ -63,8 +63,10 @@ export async function GET(req: NextRequest) {
       {
         status: 200,
         headers: {
-          // Cache result for 24 hours in CDN
+          // Cache result for 24 hours in CDN & Cloudflare
           "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=3600",
+          "CDN-Cache-Control": "public, s-maxage=86400, stale-while-revalidate=3600",
+          "Cloudflare-CDN-Cache-Control": "public, s-maxage=86400, stale-while-revalidate=3600",
         },
       }
     );
@@ -75,7 +77,11 @@ export async function GET(req: NextRequest) {
       { ok: false, status: isTimeout ? 408 : 0, latency },
       {
         status: 200,
-        headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=30" },
+        headers: {
+          "Cache-Control": "public, s-maxage=120, stale-while-revalidate=30",
+          "CDN-Cache-Control": "public, s-maxage=120, stale-while-revalidate=30",
+          "Cloudflare-CDN-Cache-Control": "public, s-maxage=120, stale-while-revalidate=30",
+        },
       }
     );
   }
